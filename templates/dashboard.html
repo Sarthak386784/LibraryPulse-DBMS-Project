@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="row g-3 mb-4">
+  <div class="col-md-4">
+    <div class="card p-3 stat-box">
+      <div class="text-muted small">Total Books in Catalog</div>
+      <div class="fs-4 fw-bold">{{ books|length }} Titles</div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card p-3 stat-box" style="border-left-color:#198754">
+      <div class="text-muted small">Active Issued Books</div>
+      <div class="fs-4 fw-bold text-success">{{ active_issues }}</div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card p-3 stat-box" style="border-left-color:#dc3545">
+      <div class="text-muted small">Total Fines Collected</div>
+      <div class="fs-4 fw-bold text-danger">₹{{ "{:.2f}".format(total_fines) }}</div>
+    </div>
+  </div>
+</div>
+
+{% if session['role'] == 'librarian' %}
+<div class="card p-3 mb-4">
+  <h6 class="fw-bold mb-3">Add New Book (Fires Trigger & Logs Audit)</h6>
+  <form method="post" action="{{ url_for('add_book') }}" class="row g-2">
+    <div class="col-md-2"><input type="text" name="isbn" class="form-control form-control-sm" placeholder="ISBN" required></div>
+    <div class="col-md-3"><input type="text" name="title" class="form-control form-control-sm" placeholder="Book Title" required></div>
+    <div class="col-md-2">
+      <select name="cat_id" class="form-select form-select-sm">
+        {% for c in cats %}<option value="{{ c.cat_id }}">{{ c.cat_name }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2">
+      <select name="author_id" class="form-select form-select-sm">
+        {% for a in authors %}<option value="{{ a.author_id }}">{{ a.author_name }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-md-1"><input type="number" name="copies" min="1" value="3" class="form-control form-control-sm" required></div>
+    <div class="col-md-2"><button class="btn btn-success btn-sm w-100">+ Add Book</button></div>
+  </form>
+</div>
+{% endif %}
+
+<div class="card p-3 mb-4">
+  <h6 class="fw-bold mb-3">Book Catalog (<code>v_book_catalog</code>)</h6>
+  <div class="table-responsive">
+    <table class="table table-sm table-hover align-middle">
+      <thead class="table-light">
+        <tr><th>ID</th><th>ISBN</th><th>Title</th><th>Author</th><th>Category</th><th>Shelf</th><th>Available</th><th>Action</th></tr>
+      </thead>
+      <tbody>
+        {% for b in books %}
+        <tr>
+          <td>{{ b.book_id }}</td>
+          <td><code>{{ b.isbn }}</code></td>
+          <td class="fw-semibold">{{ b.title }}</td>
+          <td>{{ b.author_name }}</td>
+          <td>{{ b.cat_name }}</td>
+          <td><span class="badge bg-secondary">{{ b.shelf_code }}</span></td>
+          <td>{{ b.available_copies }} / {{ b.total_copies }}</td>
+          <td>
+            {% if b.available_copies > 0 %}
+            <form method="post" action="{{ url_for('borrow_book') }}" class="d-inline">
+              <input type="hidden" name="book_id" value="{{ b.book_id }}">
+              <button class="btn btn-primary btn-sm">Borrow</button>
+            </form>
+            {% else %}
+            <span class="badge bg-danger">Out of Stock</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card p-3 mb-4">
+  <h6 class="fw-bold mb-3">Borrow & Return Log (<code>v_borrow_history</code>)</h6>
+  <div class="table-responsive">
+    <table class="table table-sm align-middle">
+      <thead class="table-light">
+        <tr><th>#</th><th>Member</th><th>Book</th><th>Issued</th><th>Due</th><th>Returned</th><th>Fine</th><th>Status</th><th>Action</th></tr>
+      </thead>
+      <tbody>
+        {% for r in history %}
+        <tr>
+          <td>{{ r.borrow_id }}</td>
+          <td>{{ r.member_name }}</td>
+          <td class="fw-semibold">{{ r.book_title }}</td>
+          <td>{{ r.issue_date }}</td>
+          <td>{{ r.due_date }}</td>
+          <td>{{ r.return_date or '-' }}</td>
+          <td>₹{{ "{:.2f}".format(r.fine_amount) }}</td>
+          <td><span class="badge bg-{{ 'warning text-dark' if r.status=='ISSUED' else 'success' }}">{{ r.status }}</span></td>
+          <td>
+            {% if r.status == 'ISSUED' %}
+            <form method="post" action="{{ url_for('return_book') }}" class="d-inline">
+              <input type="hidden" name="borrow_id" value="{{ r.borrow_id }}">
+              <button class="btn btn-outline-success btn-sm">Return Book</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% if session['role'] == 'librarian' %}
+<div class="card p-3">
+  <h6 class="fw-bold mb-3">Database Trigger Audit Log (<code>audit_log</code>)</h6>
+  <table class="table table-sm mb-0">
+    <thead class="table-light"><tr><th>ID</th><th>Table</th><th>Action</th><th>Summary</th><th>Timestamp</th></tr></thead>
+    <tbody>
+      {% for au in audits %}
+      <tr><td>{{ au.log_id }}</td><td>{{ au.table_name }}</td><td><span class="badge bg-info text-dark">{{ au.action }}</span></td><td>{{ au.summary }}</td><td>{{ au.logged_at }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+{% endblock %}
